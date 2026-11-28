@@ -206,17 +206,13 @@
                         "default": "local"
                       },
                       "pools": {
-                        "description": "该房间固化的谱池ID列表（至少1个），缺省使用全局 default 池",
+                        "description": "该房间固化的谱池ID列表；可选，缺省或空数组使用全局 default 池",
                         "type": "array",
                         "items": {
                           "type": "integer"
-                        },
-                        "minItems": 1
+                        }
                       }
                     },
-                    "required": [
-                      "pools"
-                    ],
                     "x-apifox-orders": [
                       "type",
                       "pools"
@@ -227,7 +223,7 @@
                   "examples": [
                     {
                       "mediaType": "application/json",
-                      "value": "{\r\n    \"type\": \"local\", // 房间类型，默认 local\r\n    \"pools\": [0, 1]  // 固化谱池ID列表，至少 1 个，缺省使用全局 default 池\r\n}",
+                      "value": "{\r\n    \"type\": \"local\", // 房间类型，默认 local\r\n    \"pools\": [0, 1]  // 可选；缺省或空数组使用全局 default 池\r\n}",
                       "name": "示例 1"
                     }
                   ],
@@ -342,18 +338,30 @@
                         "type": "boolean",
                         "x-apifox-mock": "{{$datatype.boolean}}"
                       },
+                      "adminIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "uniqueItems": true,
+                        "description": "房间管理员玩家ID列表；仅正整数，服务端去重，传空数组清空"
+                      },
                       "lock": {
                         "type": "boolean",
                         "x-apifox-mock": "{{$datatype.boolean}}",
-                        "description": "已弃用：服务端不再改变 locked 状态"
+                        "description": "已弃用：服务端不再改变 locked 状态",
+                        "deprecated": true
                       },
                       "minPlayer": {
                         "type": "integer",
-                        "x-apifox-mock": "{{$number.int(min=1)}}"
+                        "x-apifox-mock": "{{$number.int(min=1)}}",
+                        "description": "最低开局人数，必须大于 0 且不超过 maxPlayer"
                       },
                       "maxPlayer": {
                         "type": "integer",
-                        "x-apifox-mock": "{{$number.int(min=1)}}"
+                        "x-apifox-mock": "{{$number.int(min=1)}}",
+                        "description": "房间容量上限，必须大于 0 且不小于 minPlayer"
                       },
                       "chatEnable": {
                         "type": "boolean",
@@ -384,6 +392,7 @@
                       "maxPlayer",
                       "minPlayer",
                       "live",
+                      "adminIds",
                       "lock",
                       "chatEnable",
                       "selectCountdown",
@@ -391,20 +400,14 @@
                       "forceFinish",
                       "interval"
                     ],
-                    "required": [
-                      "maxPlayer",
-                      "live",
-                      "lock",
-                      "minPlayer",
-                      "chatEnable"
-                    ]
+                    "required": []
                   },
                   "required": true,
                   "mediaType": "",
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "",
+                "description": "管理员：仅更新请求中提供的房间字段。minPlayer 必须大于 0 且不超过 maxPlayer；lock 已弃用，服务端不再改变 locked 状态。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -711,7 +714,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "仅能删除空房间；房间非空返回 400。",
+                "description": "管理员：仅删除空房间；房间非空返回 400。需要移出玩家并销毁房间时请使用 POST /api/v1/room/{id}/close；仅结束当前 Playing 轮次请使用 POST /api/v1/room/{id}/end。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -730,6 +733,154 @@
                   "342355679": true,
                   "342355742": true,
                   "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "关闭房间",
+              "api": {
+                "id": "500284006",
+                "method": "post",
+                "path": "/api/v1/room/{id}/close",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "id#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "欲关闭的房间ID",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,20}$"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500284205",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "x-apifox-mock": "true"
+                        },
+                        "roomId": {
+                          "type": "string",
+                          "description": "已关闭的房间ID"
+                        },
+                        "kickedPlayers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "本次移出的玩家数"
+                        },
+                        "kickedMonitors": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "本次移出的观战者数"
+                        },
+                        "alreadyClosed": {
+                          "type": "boolean",
+                          "description": "房间不存在、已关闭或正在关闭时为 true"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "roomId",
+                        "kickedPlayers",
+                        "kickedMonitors",
+                        "alreadyClosed"
+                      ],
+                      "required": [
+                        "ok",
+                        "roomId",
+                        "kickedPlayers",
+                        "kickedMonitors",
+                        "alreadyClosed"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355677",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "description": "可选的关闭原因"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "reason"
+                    ],
+                    "required": []
+                  },
+                  "required": false,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：强制关闭并销毁房间，无论房间是否有人。执行禁止新加入、取消定时器、移出玩家和观战、清理挂起会话并销毁房间；reason 可选。与 DELETE /api/v1/room/{id}（仅空房）和 POST /api/v1/room/{id}/end（仅结束当前 Playing 轮）不同。房间不存在或重复关闭时返回 alreadyClosed=true，kickedPlayers/kickedMonitors 为 0。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 55,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355679": true,
+                  "342355677": true,
+                  "342355742": true
                 },
                 "responseChildren": [],
                 "visibility": "INHERITED",
@@ -784,13 +935,19 @@
                         "ok": {
                           "type": "boolean",
                           "x-apifox-mock": "true"
+                        },
+                        "aborted": {
+                          "type": "boolean",
+                          "description": "当前轮已按强制中止处理"
                         }
                       },
                       "x-apifox-orders": [
-                        "ok"
+                        "ok",
+                        "aborted"
                       ],
                       "required": [
-                        "ok"
+                        "ok",
+                        "aborted"
                       ]
                     },
                     "itemSchema": {},
@@ -820,7 +977,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "强制结束该房间当前 Playing；房间不在 Playing 时返回 400。",
+                "description": "管理员：只结束当前 Playing 轮，不关闭房间、不移出玩家；同一轮重复调用幂等，不会重复结算，房间不在 Playing 时返回 400。同步快速返回 200（aborted=true），不等待 Phira 补录；强制结束会跳过补录，本轮不计积分并归档为 aborted=true，迟到成绩不参与本轮。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -1008,17 +1165,52 @@
                         "ok": {
                           "type": "boolean",
                           "x-apifox-mock": "true"
+                        },
+                        "pool": {
+                          "$ref": "#/definitions/500285003",
+                          "description": "切换后的房间谱池状态"
                         }
                       },
                       "x-apifox-orders": [
-                        "ok"
+                        "ok",
+                        "pool"
                       ],
                       "required": [
-                        "ok"
+                        "ok",
+                        "pool"
                       ]
                     },
                     "itemSchema": {},
                     "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "500284206",
+                    "code": 409,
+                    "name": "状态冲突",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "reason"
+                      ],
+                      "required": [
+                        "ok",
+                        "reason"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "IMMEDIATE 仅允许在 SelectChart 状态使用。",
                     "contentType": "json",
                     "mediaType": ""
                   },
@@ -1046,13 +1238,24 @@
                         "description": "目标池ID，必须在该房间固化池列表内",
                         "type": "integer",
                         "x-apifox-mock": "{{$number.int}}"
+                      },
+                      "mode": {
+                        "description": "生效时机，默认 NEXT_REFRESH",
+                        "type": "string",
+                        "enum": [
+                          "NEXT_REFRESH",
+                          "NEXT_ROUND",
+                          "IMMEDIATE"
+                        ],
+                        "default": "NEXT_REFRESH"
                       }
                     },
                     "required": [
                       "poolId"
                     ],
                     "x-apifox-orders": [
-                      "poolId"
+                      "poolId",
+                      "mode"
                     ]
                   },
                   "required": true,
@@ -1060,7 +1263,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "设置该房间 pending pool，下一次谱池刷新时生效；目标不在固化列表内返回 400。",
+                "description": "管理员：切换房间固化列表内的谱池。mode 缺省为 NEXT_REFRESH（下次谱池刷新时生效）；NEXT_ROUND 在下一轮选谱前生效；IMMEDIATE 立即切换，仅 SelectChart 可用，其他状态返回 409。响应返回切换后的完整 pool 状态。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -1216,6 +1419,262 @@
                 "inheritPostProcessors": {},
                 "inheritPreProcessors": {}
               }
+            },
+            {
+              "name": "发送消息到房间",
+              "api": {
+                "id": "900000001",
+                "method": "post",
+                "path": "/api/v1/room/{id}/say",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "id#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "房间 ID",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000001",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "delivered": {
+                          "type": "integer"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "delivered"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "description": "",
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "message"
+                    ],
+                    "required": [
+                      "message"
+                    ]
+                  },
+                  "examples": [
+                    {
+                      "id": "900000000",
+                      "name": "示例",
+                      "content": "{\"message\": \"本轮比赛将在 5 分钟后开始\"}",
+                      "contentType": "json"
+                    }
+                  ],
+                  "mode": "json"
+                },
+                "description": "以系统消息（发送者 -1）推送给房间内所有玩家与观战者。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "发送消息到房间"
+              }
+            },
+            {
+              "name": "全服广播",
+              "api": {
+                "id": "900000002",
+                "method": "post",
+                "path": "/api/v1/broadcast",
+                "parameters": {
+                  "path": [],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000002",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "delivered": {
+                          "type": "integer"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "delivered"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "description": "",
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "message"
+                    ],
+                    "required": [
+                      "message"
+                    ]
+                  },
+                  "examples": [
+                    {
+                      "id": "900000001",
+                      "name": "示例",
+                      "content": "{\"message\": \"服务器将在 10 分钟后维护\"}",
+                      "contentType": "json"
+                    }
+                  ],
+                  "mode": "json"
+                },
+                "description": "以系统消息推送给当前所有在线玩家。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "全服广播"
+              }
             }
           ]
         },
@@ -1345,7 +1804,7 @@
                   "examples": [
                     {
                       "mediaType": "application/json",
-                      "value": "{\n    \"email\": \"v9rlnf.q9847@139.com\",\n    \"password\": \"KloX2x3xHDDEn7Z\"\n}"
+                      "value": "{\n    \"email\": \"user@example.com\",\n    \"password\": \"KloX2x3xHDDEn7Z\"\n}"
                     }
                   ],
                   "oasExtensions": ""
@@ -1575,12 +2034,11 @@
                         "x-apifox-mock": "{{$number.int}}"
                       },
                       "chartIds": {
-                        "description": "池内谱面ID列表（至少1个），新增的谱面需要已存在或可拉取",
+                        "description": "池内谱面ID列表；允许为空数组，新增的谱面需要已存在或可拉取",
                         "type": "array",
                         "items": {
                           "type": "integer"
-                        },
-                        "minItems": 1
+                        }
                       }
                     },
                     "required": [
@@ -2226,6 +2684,3621 @@
                 "inheritPostProcessors": {},
                 "inheritPreProcessors": {}
               }
+            },
+            {
+              "name": "更新池",
+              "api": {
+                "id": "500290006",
+                "method": "put",
+                "path": "/api/v1/pool/{id}",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500290001#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "目标池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290002",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290003",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290004",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290005",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "REGULAR",
+                          "CONFIGURED",
+                          "TB",
+                          "MANUAL"
+                        ],
+                        "description": "池类别，决定轮换与展示"
+                      },
+                      "sizeLimit": {
+                        "type": "integer",
+                        "description": "目标容量，负数清空"
+                      },
+                      "roundsPerStay": {
+                        "type": "integer",
+                        "description": "停留轮数，负数清空（恢复为跟随房间 interval）"
+                      },
+                      "order": {
+                        "type": "integer",
+                        "description": "轮换顺序，0 表示按 ID"
+                      },
+                      "submissionOpen": {
+                        "type": "boolean",
+                        "description": "是否允许玩家向该池投稿"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "category",
+                      "sizeLimit",
+                      "roundsPerStay",
+                      "order",
+                      "submissionOpen"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：更新池的类别、容量、停留轮数与轮换顺序。字段缺省表示不修改；传负数表示清空该字段（恢复默认）。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 80,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "池批量添加谱面",
+              "api": {
+                "id": "500290012",
+                "method": "post",
+                "path": "/api/v1/pool/{id}/charts",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500290007#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "目标池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290008",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "added": {
+                          "type": "integer",
+                          "description": "实际新增数量"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "added"
+                      ],
+                      "required": [
+                        "ok",
+                        "added"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290009",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290010",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290011",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "chartIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "description": "谱面ID列表（至少1个）"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "chartIds"
+                    ],
+                    "required": [
+                      "chartIds"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：一次提交多张谱面，幂等（已存在的会跳过），整批只落盘一次。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 90,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "批量新建空池",
+              "api": {
+                "id": "500299001",
+                "method": "post",
+                "path": "/api/v1/pool/batch",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290008",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "poolIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "新建的池 ID"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "poolIds"
+                      ],
+                      "x-apifox-orders": [
+                        "ok",
+                        "poolIds"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290009",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290010",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290011",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "description": "创建数量，1~50"
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "REGULAR",
+                          "CONFIGURED",
+                          "TB",
+                          "MANUAL"
+                        ],
+                        "description": "池类别"
+                      },
+                      "sizeLimit": {
+                        "type": "integer",
+                        "description": "每池谱面数，可空"
+                      },
+                      "roundsPerStay": {
+                        "type": "integer",
+                        "description": "停留轮数，可空则跟随房间"
+                      }
+                    },
+                    "required": [
+                      "count"
+                    ],
+                    "x-apifox-orders": [
+                      "count",
+                      "category",
+                      "sizeLimit",
+                      "roundsPerStay"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：一次创建多个空池，ID 由服务端分配以避免客户端冲突。单次上限 50 个。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 85,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "谱面筛选",
+              "api": {
+                "id": "500290026",
+                "method": "get",
+                "path": "/api/v1/chart/search",
+                "parameters": {
+                  "query": [
+                    {
+                      "id": "500290013#0",
+                      "name": "category",
+                      "required": false,
+                      "description": "REGULAR / CONFIGURED / TB / MANUAL，大小写不敏感",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290014#0",
+                      "name": "tag",
+                      "required": false,
+                      "description": "逗号分隔的标签覆盖，例如 plain",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290015#0",
+                      "name": "minRating",
+                      "required": false,
+                      "description": "评分下限，0~1 归一化，例如 0.84",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290016#0",
+                      "name": "minRatingCount",
+                      "required": false,
+                      "description": "评分人数下限，例如 5",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290017#0",
+                      "name": "minDifficulty",
+                      "required": false,
+                      "description": "定数下限，例如 17",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290018#0",
+                      "name": "minDuration",
+                      "required": false,
+                      "description": "时长下限（秒），例如 360",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290019#0",
+                      "name": "limit",
+                      "required": false,
+                      "description": "返回条数，默认 50，上限 500",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290022#0",
+                      "name": "probeDuration",
+                      "required": false,
+                      "description": "本次最多探测多少首候选谱面的时长；用于 TB 等按时长筛选，属于探测预算而非返回条数",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    {
+                      "id": "500290020#0",
+                      "name": "refresh",
+                      "required": false,
+                      "description": "存在即触发后台增量拉取目录",
+                      "type": "string",
+                      "enable": true
+                    },
+                    {
+                      "id": "500290021#0",
+                      "name": "division",
+                      "required": false,
+                      "description": "填 plain 时只拉纯配置谱面",
+                      "type": "string",
+                      "enable": true
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290022",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "indexed": {
+                              "type": "integer"
+                            },
+                            "remoteTotal": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "refreshing": {
+                              "type": "boolean"
+                            },
+                            "matched": {
+                              "type": "integer"
+                            },
+                            "pendingDuration": {
+                              "type": "boolean",
+                              "description": "仍有符合其他条件但尚未探测时长的谱面；true 表示当前匹配结果可能不完整"
+                            },
+                            "charts": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/definitions/303664780"
+                              },
+                              "description": "命中的谱面，按评分降序"
+                            }
+                          },
+                          "x-apifox-orders": [
+                            "indexed",
+                            "remoteTotal",
+                            "refreshing",
+                            "matched",
+                            "pendingDuration",
+                            "charts"
+                          ],
+                          "required": [
+                            "indexed",
+                            "matched",
+                            "pendingDuration",
+                            "charts"
+                          ]
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "result"
+                      ],
+                      "required": [
+                        "ok",
+                        "result"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290023",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290024",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290025",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：按类别规则筛选全站谱面。索引为空时先调用 refresh。Phira 隐藏 plain 谱面于默认列表，服务端会在索引没有 pure 谱面时先拉一次。TB 等时长条件可先用 probeDuration 指定探测预算；响应 pendingDuration=true 表示仍有候选只缺时长探测，当前结果可能不完整。limit 默认 50，上限 500。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 110,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "按规则生成池",
+              "api": {
+                "id": "500290031",
+                "method": "post",
+                "path": "/api/v1/pool/generate",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290027",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "poolIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "新建的池 ID"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "poolIds"
+                      ],
+                      "required": [
+                        "ok",
+                        "poolIds"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290028",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290029",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290030",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "REGULAR",
+                          "CONFIGURED",
+                          "TB"
+                        ],
+                        "description": "要生成的池类别"
+                      },
+                      "sizeLimit": {
+                        "type": "integer",
+                        "description": "每个池的谱面数，默认 15"
+                      },
+                      "roundsPerStay": {
+                        "type": "integer",
+                        "description": "生成的池各自的停留轮数"
+                      },
+                      "probeDuration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "仅 TB 有效：生成前最多探测多少首候选谱面的时长（探测预算，不是返回条数）"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "category",
+                      "sizeLimit",
+                      "roundsPerStay",
+                      "probeDuration"
+                    ],
+                    "required": [
+                      "category"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：把符合类别规则的谱面按 sizeLimit 切分为多个池，追加到现有池之后。TB 需要时长，可用 probeDuration 指定生成前的时长探测预算。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 120,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "探测谱面时长",
+              "api": {
+                "id": "500290036",
+                "method": "post",
+                "path": "/api/v1/chart/duration",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290032",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "probed": {
+                          "type": "integer"
+                        },
+                        "charts": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/303664780"
+                          },
+                          "description": "探测后的谱面"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "probed",
+                        "charts"
+                      ],
+                      "required": [
+                        "ok",
+                        "probed",
+                        "charts"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290033",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290034",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290035",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "chartIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "description": "要探测的谱面ID，需已在索引中"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "chartIds"
+                    ],
+                    "required": [
+                      "chartIds"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：从谱面归档里的音频解析时长并写入索引。并发执行，结果持久化。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 130,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            }
+          ]
+        },
+        {
+          "name": "管理员管理",
+          "id": 500290053,
+          "auth": {},
+          "securityScheme": {},
+          "parentId": 0,
+          "serverId": "",
+          "description": "",
+          "identityPattern": {
+            "httpApi": {
+              "type": "inherit",
+              "bodyType": "",
+              "fields": []
+            }
+          },
+          "shareSettings": {},
+          "visibility": "INHERITED",
+          "moduleId": 8371588,
+          "preProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "postProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "inheritPostProcessors": {},
+          "inheritPreProcessors": {},
+          "ordering": 10,
+          "items": [
+            {
+              "name": "管理员列表",
+              "api": {
+                "id": "500290041",
+                "method": "get",
+                "path": "/api/v1/admin",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290037",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "admins": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "管理员用户ID"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "admins"
+                      ],
+                      "required": [
+                        "ok",
+                        "admins"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290038",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290039",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290040",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：返回管理员名单（Phira 用户 ID 数组）。用户名需另行调用 Phira 的 /user/{id}。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 10,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "添加管理员",
+              "api": {
+                "id": "500290046",
+                "method": "post",
+                "path": "/api/v1/admin",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290042",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "added": {
+                          "type": "boolean",
+                          "description": "false 表示原本就在名单里"
+                        },
+                        "admins": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "更新后的完整名单"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "added",
+                        "admins"
+                      ],
+                      "required": [
+                        "ok",
+                        "added",
+                        "admins"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290043",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290044",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290045",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "userId": {
+                        "type": "integer",
+                        "description": "Phira 用户ID"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "userId"
+                    ],
+                    "required": [
+                      "userId"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：把某个 Phira 用户加入名单。名单存于 data/admins.json，立即生效，无需重启。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 20,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "移除管理员",
+              "api": {
+                "id": "500290052",
+                "method": "delete",
+                "path": "/api/v1/admin/{userId}",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500290047#0",
+                      "name": "userId",
+                      "required": true,
+                      "description": "要移除的 Phira 用户ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500290048",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "removed": {
+                          "type": "boolean"
+                        },
+                        "admins": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "更新后的完整名单"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "removed",
+                        "admins"
+                      ],
+                      "required": [
+                        "ok",
+                        "removed",
+                        "admins"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500290049",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500290050",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500290051",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：从名单移除。服务端拒绝移除最后一名管理员（400）。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 30,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            }
+          ]
+        },
+        {
+          "name": "谱面投稿",
+          "id": 500310001,
+          "auth": {},
+          "securityScheme": {},
+          "parentId": 0,
+          "serverId": "",
+          "description": "",
+          "identityPattern": {
+            "httpApi": {
+              "type": "inherit",
+              "bodyType": "",
+              "fields": []
+            }
+          },
+          "shareSettings": {},
+          "visibility": "INHERITED",
+          "moduleId": 8371588,
+          "preProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "postProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "inheritPostProcessors": {},
+          "inheritPreProcessors": {},
+          "ordering": 20,
+          "items": [
+            {
+              "name": "可投稿的谱池",
+              "api": {
+                "id": "500310006",
+                "method": "get",
+                "path": "/api/v1/submission/open-pools",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310002",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "pools": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/500285002"
+                          },
+                          "description": "开放投稿的池"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "pools"
+                      ],
+                      "required": [
+                        "ok",
+                        "pools"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310003",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310004",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310005",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "任意登录用户：列出开启了投稿的谱池。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 10,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "提交投稿",
+              "api": {
+                "id": "500310012",
+                "method": "post",
+                "path": "/api/v1/pool/{id}/submissions",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500310007#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "目标池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310008",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "accepted": {
+                          "type": "integer",
+                          "description": "被接受的数量"
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chartId": {
+                                "type": "integer"
+                              },
+                              "accepted": {
+                                "type": "boolean"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "未被接受的原因"
+                              }
+                            },
+                            "x-apifox-orders": [
+                              "chartId",
+                              "accepted",
+                              "reason"
+                            ],
+                            "required": [
+                              "chartId",
+                              "accepted"
+                            ]
+                          },
+                          "description": "逐张结果，顺序与请求一致"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "accepted",
+                        "results"
+                      ],
+                      "required": [
+                        "ok",
+                        "accepted",
+                        "results"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310009",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310010",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310011",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "chartIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "description": "谱面ID列表，最多 20 个"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "chartIds"
+                    ],
+                    "required": [
+                      "chartIds"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "登录即可（非管理员也行）。要求该池 submissionOpen 为 true，谱面必须已在服务端索引里。同一玩家对同一张谱面在同一池只能投一次；不同玩家投同一张会合并到同一条记录。单次最多 20 张。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 20,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "撤回投稿",
+              "api": {
+                "id": "500310019",
+                "method": "delete",
+                "path": "/api/v1/pool/{id}/submissions/{chartId}",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500310013#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "500310014#0",
+                      "name": "chartId",
+                      "required": true,
+                      "description": "谱面ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310015",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310016",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310017",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310018",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "登录即可：撤回自己对某张谱面的投稿。已通过审核的无法撤回；撤到没人投之后该条记录会被删除。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 30,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "我的投稿",
+              "api": {
+                "id": "500310024",
+                "method": "get",
+                "path": "/api/v1/submission/mine",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310020",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "submissions": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/500320002"
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "submissions"
+                      ],
+                      "required": [
+                        "ok",
+                        "submissions"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310021",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310022",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310023",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "登录即可：返回自己在所有池里的投稿记录。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 40,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "待审队列",
+              "api": {
+                "id": "500310029",
+                "method": "get",
+                "path": "/api/v1/submission/pending",
+                "parameters": {},
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310025",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "submissions": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/500320002"
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "submissions"
+                      ],
+                      "required": [
+                        "ok",
+                        "submissions"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310026",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310027",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310028",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：跨池的待审投稿，按投稿时间倒序。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 50,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "池的投稿列表",
+              "api": {
+                "id": "500310036",
+                "method": "get",
+                "path": "/api/v1/pool/{id}/submissions",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500310030#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ],
+                  "query": [
+                    {
+                      "id": "500310031#0",
+                      "name": "status",
+                      "required": false,
+                      "description": "PENDING / APPROVED / REJECTED，省略则全部",
+                      "type": "string",
+                      "enable": true
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310032",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "submissions": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/500320002"
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "submissions"
+                      ],
+                      "required": [
+                        "ok",
+                        "submissions"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310033",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310034",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310035",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：查看某个池的全部投稿，可用 status 过滤。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "通过投稿",
+              "api": {
+                "id": "500310044",
+                "method": "post",
+                "path": "/api/v1/submission/{poolId}/{chartId}/approve",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500310037#0",
+                      "name": "poolId",
+                      "required": true,
+                      "description": "池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "500310038#0",
+                      "name": "chartId",
+                      "required": true,
+                      "description": "谱面ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310039",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310040",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310041",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310042",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "500310043",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "none",
+                  "parameters": [],
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：标记通过并把谱面写入该池（幂等，已在池里则直接通过）。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 70,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "拒绝投稿",
+              "api": {
+                "id": "500310052",
+                "method": "post",
+                "path": "/api/v1/submission/{poolId}/{chartId}/reject",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "500310045#0",
+                      "name": "poolId",
+                      "required": true,
+                      "description": "池ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "500310046#0",
+                      "name": "chartId",
+                      "required": true,
+                      "description": "谱面ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500310047",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": "",
+                    "commonResponseStatus": {
+                      "342355676": true
+                    }
+                  },
+                  {
+                    "id": "500310048",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "500310049",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "500310050",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "500310051",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "拒绝理由"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "reason"
+                    ]
+                  },
+                  "required": true,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：标记拒绝，可附理由。不会改动谱池内容。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 80,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355676": true,
+                  "342355742": true,
+                  "342355677": true,
+                  "342355679": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": {},
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            }
+          ]
+        },
+        {
+          "name": "比赛记录",
+          "id": "900000027",
+          "auth": {},
+          "securityScheme": {},
+          "parentId": 0,
+          "serverId": "",
+          "description": "",
+          "identityPattern": {
+            "httpApi": {
+              "type": "inherit",
+              "bodyType": "",
+              "fields": []
+            }
+          },
+          "shareSettings": {},
+          "visibility": "INHERITED",
+          "moduleId": 8371588,
+          "preProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "postProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "inheritPostProcessors": {},
+          "inheritPreProcessors": {},
+          "ordering": 20,
+          "items": [
+            {
+              "name": "比赛记录列表",
+              "api": {
+                "id": "900000003",
+                "method": "get",
+                "path": "/api/v1/record/list",
+                "parameters": {
+                  "path": [],
+                  "query": [
+                    {
+                      "id": "limit#0",
+                      "name": "limit",
+                      "required": false,
+                      "description": "每页条数，默认 50，上限 200",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "offset#0",
+                      "name": "offset",
+                      "required": false,
+                      "description": "偏移量，默认 0",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "roomId#0",
+                      "name": "roomId",
+                      "required": false,
+                      "description": "按房间 ID 过滤",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "id": "playerId#0",
+                      "name": "playerId",
+                      "required": false,
+                      "description": "只返回该玩家参与过的轮次",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000003",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "description": "应用 roomId/playerId 过滤后、分页前的总轮次数"
+                            },
+                            "records": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "roomId": {
+                                    "type": "string"
+                                  },
+                                  "chartId": {
+                                    "type": "integer"
+                                  },
+                                  "chartName": {
+                                    "type": "string"
+                                  },
+                                  "startedAt": {
+                                    "type": "integer"
+                                  },
+                                  "finishedAt": {
+                                    "type": "integer"
+                                  },
+                                  "aborted": {
+                                    "type": "boolean",
+                                    "description": "是否因强制结束而作废；true 时不计积分"
+                                  },
+                                  "results": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "playerId": {
+                                          "type": "integer"
+                                        },
+                                        "playerName": {
+                                          "type": "string"
+                                        },
+                                        "rank": {
+                                          "type": "integer"
+                                        },
+                                        "score": {
+                                          "type": "integer"
+                                        },
+                                        "accuracy": {
+                                          "type": "number"
+                                        },
+                                        "std": {
+                                          "type": "number"
+                                        },
+                                        "gainedPoints": {
+                                          "type": "integer"
+                                        },
+                                        "totalPoints": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "result"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "按结束时间倒序返回已归档的轮次，可按房间或玩家过滤。最多返回 limit 条；result.total 为过滤后、分页前的总轮次数。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "比赛记录列表"
+              }
+            },
+            {
+              "name": "单轮成绩",
+              "api": {
+                "id": "900000004",
+                "method": "get",
+                "path": "/api/v1/record/{id}",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "id#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "记录 ID",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000004",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "record": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "roomId": {
+                              "type": "string"
+                            },
+                            "chartId": {
+                              "type": "integer"
+                            },
+                            "chartName": {
+                              "type": "string"
+                            },
+                            "startedAt": {
+                              "type": "integer"
+                            },
+                            "finishedAt": {
+                              "type": "integer"
+                            },
+                            "aborted": {
+                              "type": "boolean",
+                              "description": "是否因强制结束而作废；true 时不计积分"
+                            },
+                            "results": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "playerId": {
+                                    "type": "integer"
+                                  },
+                                  "playerName": {
+                                    "type": "string"
+                                  },
+                                  "rank": {
+                                    "type": "integer"
+                                  },
+                                  "score": {
+                                    "type": "integer"
+                                  },
+                                  "accuracy": {
+                                    "type": "number"
+                                  },
+                                  "std": {
+                                    "type": "number"
+                                  },
+                                  "gainedPoints": {
+                                    "type": "integer"
+                                  },
+                                  "totalPoints": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "record"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "返回某一轮的完整成绩、积分与排名。记录 ID 形如 房间ID-时间戳-序号。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "单轮成绩"
+              }
+            },
+            {
+              "name": "玩家历史成绩",
+              "api": {
+                "id": "900000005",
+                "method": "get",
+                "path": "/api/v1/record/player/{playerId}",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "playerId#0",
+                      "name": "playerId",
+                      "required": true,
+                      "description": "玩家 ID",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ],
+                  "query": [
+                    {
+                      "id": "limit#1",
+                      "name": "limit",
+                      "required": false,
+                      "description": "返回轮数，默认 50，上限 200",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000005",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "playerId": {
+                              "type": "integer"
+                            },
+                            "rounds": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "recordId": {
+                                    "type": "string"
+                                  },
+                                  "roomId": {
+                                    "type": "string"
+                                  },
+                                  "chartId": {
+                                    "type": "integer"
+                                  },
+                                  "chartName": {
+                                    "type": "string"
+                                  },
+                                  "finishedAt": {
+                                    "type": "integer"
+                                  },
+                                  "result": {
+                                    "type": "object",
+                                    "properties": {
+                                      "playerId": {
+                                        "type": "integer"
+                                      },
+                                      "playerName": {
+                                        "type": "string"
+                                      },
+                                      "rank": {
+                                        "type": "integer"
+                                      },
+                                      "score": {
+                                        "type": "integer"
+                                      },
+                                      "accuracy": {
+                                        "type": "number"
+                                      },
+                                      "std": {
+                                        "type": "number"
+                                      },
+                                      "gainedPoints": {
+                                        "type": "integer"
+                                      },
+                                      "totalPoints": {
+                                        "type": "integer"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "result"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "返回该玩家参与过的每一轮，按时间倒序。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "玩家历史成绩"
+              }
+            },
+            {
+              "name": "积分排行榜",
+              "api": {
+                "id": "900000006",
+                "method": "get",
+                "path": "/api/v1/point/ranking",
+                "parameters": {
+                  "path": [],
+                  "query": [
+                    {
+                      "id": "limit#0",
+                      "name": "limit",
+                      "required": false,
+                      "description": "返回条数，默认 50，上限 200",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "id": "offset#0",
+                      "name": "offset",
+                      "required": false,
+                      "description": "排行榜偏移量，默认 0",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  ],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000006",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "ranking": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/900000006"
+                          },
+                          "description": "按积分倒序的分页排行条目"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "description": "符合展示条件的玩家总数"
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "description": "排行榜数据更新时间（Unix 毫秒时间戳）"
+                        },
+                        "self": {
+                          "$ref": "#/definitions/900000006",
+                          "nullable": true,
+                          "description": "当前登录玩家的排行条目；无有效参赛记录且无积分时为 null"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "ranking",
+                        "total",
+                        "updatedAt",
+                        "self"
+                      ],
+                      "required": [
+                        "ok",
+                        "ranking",
+                        "total",
+                        "updatedAt",
+                        "self"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "管理员：按累计积分倒序返回排行榜，支持 limit/offset 分页；同分玩家并列且共享名次。仅展示有有效参赛记录或已有积分的玩家。total 为符合展示条件的玩家总数，updatedAt 为数据更新时间，self 为当前登录玩家条目（无记录且无积分时为 null）。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "积分排行榜"
+              }
+            }
+          ]
+        },
+        {
+          "name": "数据导入导出",
+          "id": "900000028",
+          "auth": {},
+          "securityScheme": {},
+          "parentId": 0,
+          "serverId": "",
+          "description": "",
+          "identityPattern": {
+            "httpApi": {
+              "type": "inherit",
+              "bodyType": "",
+              "fields": []
+            }
+          },
+          "shareSettings": {},
+          "visibility": "INHERITED",
+          "moduleId": 8371588,
+          "preProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "postProcessors": [
+            {
+              "id": "inheritProcessors",
+              "type": "inheritProcessors",
+              "data": {}
+            }
+          ],
+          "inheritPostProcessors": {},
+          "inheritPreProcessors": {},
+          "ordering": 20,
+          "items": [
+            {
+              "name": "导出数据",
+              "api": {
+                "id": "900000020",
+                "method": "get",
+                "path": "/api/v1/data/{kind}/export",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "kind#0",
+                      "name": "kind",
+                      "required": true,
+                      "description": "数据类型",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000020",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {},
+                    "itemSchema": {},
+                    "description": "原始 JSON 文件内容，不是 {ok,result} 包装对象",
+                    "contentType": "application/json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "导出指定数据类型的完整 JSON，内容与 data/ 下的文件一致，可用于备份或迁移到另一台服务器。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "导出数据"
+              }
+            },
+            {
+              "name": "导入数据",
+              "api": {
+                "id": "900000021",
+                "method": "post",
+                "path": "/api/v1/data/{kind}/import",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "kind#0",
+                      "name": "kind",
+                      "required": true,
+                      "description": "数据类型",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [
+                    {
+                      "id": "mode#0",
+                      "name": "mode",
+                      "required": false,
+                      "description": "merge 或 replace，默认 replace；只有显式指定 merge 时才合并",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000021",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "imported": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "backup": {
+                          "type": "string"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "imported",
+                        "total",
+                        "backup"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "description": "",
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "admins",
+                          "pools",
+                          "points",
+                          "records",
+                          "submissions"
+                        ]
+                      },
+                      "content": {
+                        "type": "string"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "kind",
+                      "content"
+                    ],
+                    "required": []
+                  },
+                  "examples": [
+                    {
+                      "id": "900000020",
+                      "name": "示例",
+                      "content": "{\"kind\": \"pools\"}",
+                      "contentType": "json"
+                    }
+                  ],
+                  "mode": "json"
+                },
+                "description": "导入指定数据类型的 JSON。merge 模式按主键合并，replace 模式整体覆盖。导入前自动备份旧数据。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "导入数据"
+              }
+            },
+            {
+              "name": "备份列表",
+              "api": {
+                "id": "900000022",
+                "method": "get",
+                "path": "/api/v1/data/{kind}/backups",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "kind#0",
+                      "name": "kind",
+                      "required": true,
+                      "description": "数据类型",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000022",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "backups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "backups"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {},
+                "description": "返回导入时自动生成的备份文件名，按时间倒序。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "备份列表"
+              }
+            },
+            {
+              "name": "恢复备份",
+              "api": {
+                "id": "900000023",
+                "method": "post",
+                "path": "/api/v1/data/{kind}/restore",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "kind#0",
+                      "name": "kind",
+                      "required": true,
+                      "description": "数据类型",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "query": [],
+                  "header": [],
+                  "cookie": []
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "900000023",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "imported": {
+                          "type": "integer"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "imported"
+                      ],
+                      "required": [
+                        "ok"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  },
+                  {
+                    "id": "342355680",
+                    "referencedResponseId": 342355680
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "description": "",
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "backup": {
+                        "type": "string"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "backup"
+                    ],
+                    "required": [
+                      "backup"
+                    ]
+                  },
+                  "examples": [
+                    {
+                      "id": "900000022",
+                      "name": "示例",
+                      "content": "{\"backup\": \"pools-20261005-154623-314.json\"}",
+                      "contentType": "json"
+                    }
+                  ],
+                  "mode": "json"
+                },
+                "description": "把某个备份文件恢复为当前数据。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 60,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355742": true,
+                  "342355679": true,
+                  "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {},
+                "name": "恢复备份"
+              }
             }
           ]
         }
@@ -2243,7 +6316,7 @@
           "id": 9308132,
           "name": "房间定义",
           "sidebarTitle": "",
-          "content": "### 房间相关\n\n1. 创建房间之后的谱池将会固化，不可修改，如要修改，需要把房间滚出去重新创建一个\n2. 没有解散房间逻辑，没有\n3. 房间没有人员时，自动销毁\n4. 房间ID定义 `^[A-Za-z0-9_-]{1,20}$`\n5. 默认房间玩家上限 `1000`\n6. 房间类型当前仅 `local`，创建房间时通过 `type` 指定，默认 `local`\n7. 房间配置（minPlayer / maxPlayer / selectCountdown / readyCountdown / forceFinish / interval）可通过更新房间接口按房间调整，selectCountdown 修改后下一轮生效\n8. 房间固化池列表创建后不可修改；当前池每 `interval` 轮在固化列表内按 id 排序循环切换；切换目标必须在该房间固化列表内\n9. 房间当前池的 favorite 展示可被房间级覆盖，不影响全局定义，下一轮生效",
+          "content": "### 房间相关\n\n1. 创建房间之后的谱池将会固化，不可修改，如要修改，需要把房间滚出去重新创建一个\n2. 没有解散房间逻辑，没有\n3. 房间没有人员时，自动销毁\n4. 房间ID定义 `^[A-Za-z0-9_-]{1,20}$`\n5. 默认房间玩家上限 `1000`\n6. 房间类型当前仅 `local`，创建房间时通过 `type` 指定，默认 `local`\n7. 房间配置（minPlayer / maxPlayer / selectCountdown / readyCountdown / forceFinish / interval，其中 interval 仅对未单独设置轮次的池生效）可通过更新房间接口按房间调整，selectCountdown 修改后下一轮生效\n8. 房间固化池列表创建后不可修改；当前池的停留轮数取**池自身的 `roundsPerStay`**，未设置时回退到房间的 `interval`；轮换顺序按池的 `order`，其次按 `id`；切换目标必须在该房间固化列表内\n9. 房间当前池的 favorite 展示可被房间级覆盖，不影响全局定义，下一轮生效\n10. 谱池允许为空（便于先建池再挑谱）；空池在房间创建时会被跳过，服务端启动时只告警不报错",
           "folderId": 0,
           "type": "",
           "tags": [],
@@ -2254,7 +6327,7 @@
           "id": 9308133,
           "name": "权限与管理员",
           "sidebarTitle": "",
-          "content": "### 权限与管理员\n\n1. 玩家与管理员均使用 Phira 账号登录（POST /api/v1/login），服务端验证身份后签发服务器自己的 JWT Bearer Token（有效期 24 小时），响应返回 token 与 isAdmin\n2. 除 login 外的所有接口均使用该 JWT 鉴权（Authorization: Bearer <JWT>），不使用 Phira 下发的 token\n3. 管理员名单由服务器独立配置文件决定，与玩家登录无关\n4. 普通玩家仅可查询自己所在房间的状态与谱池\n5. 创建/删除/配置/强制结束/池管理等写操作均需管理员权限，否则 403\n6. 未登录或 JWT 无效/过期返回 401",
+          "content": "### 权限与管理员\n\n1. 玩家与管理员均使用 Phira 账号登录（POST /api/v1/login），服务端验证身份后签发服务器自己的 JWT Bearer Token（有效期 24 小时），响应返回 token 与 isAdmin\n2. 除 login 外的所有接口均使用该 JWT 鉴权（Authorization: Bearer <JWT>），不使用 Phira 下发的 token\n3. 管理员名单由服务器独立配置文件决定，与玩家登录无关\n4. 普通玩家仅可查询自己所在房间的状态与谱池\n5. 创建/删除/配置/强制结束/池管理等写操作均需管理员权限，否则 403；例外是谱面投稿（见第 8 条）\n6. 未登录或 JWT 无效/过期返回 401\n7. 管理员名单可通过 `/api/v1/admin` 查询与增删（需管理员权限）；服务端拒绝移除最后一名管理员\n8. 谱面投稿是唯一面向普通玩家的写操作：`POST /api/v1/pool/{id}/submissions` 只需登录，但要求该池开启了投稿；其余投稿接口中审核类需要管理员，`/submission/mine` 与 `/submission/open-pools` 只需登录",
           "folderId": 0,
           "type": "",
           "tags": [],
@@ -2473,7 +6546,8 @@
                 },
                 "locked": {
                   "type": "boolean",
-                  "description": "房间是否锁定"
+                  "description": "已弃用：服务端不再改变 locked 状态",
+                  "deprecated": true
                 },
                 "cycle": {
                   "type": "boolean",
@@ -2500,7 +6574,9 @@
                   "description": "monitor集合"
                 },
                 "chart": {
-                  "$ref": "#/definitions/303664780"
+                  "$ref": "#/definitions/303664780",
+                  "nullable": true,
+                  "description": "当前谱面；未选谱或当前轮已结束时可为 null"
                 },
                 "type": {
                   "description": "房间类型",
@@ -2509,6 +6585,10 @@
                 "config": {
                   "description": "房间配置",
                   "$ref": "#/definitions/500285004"
+                },
+                "effectiveForceFinish": {
+                  "type": "integer",
+                  "description": "当前实际强制结束倒计时（秒）；Playing 下至少为配置值，并可能因谱面时长延长"
                 },
                 "pool": {
                   "description": "房间谱池状态",
@@ -2526,6 +6606,7 @@
                 "chart",
                 "type",
                 "config",
+                "effectiveForceFinish",
                 "pool"
               ],
               "definitions": {
@@ -2560,6 +6641,7 @@
                 "chart",
                 "type",
                 "config",
+                "effectiveForceFinish",
                 "pool",
                 "players",
                 "monitors"
@@ -2810,6 +6892,11 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "谱面内容更新时间戳"
+                },
+                "durationSeconds": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "音频时长（秒）。Phira 不提供该字段，由服务端从谱面归档解析，未探测过时为空。"
                 }
               },
               "required": [
@@ -2858,7 +6945,8 @@
                 "ratingCount",
                 "created",
                 "updated",
-                "chartUpdated"
+                "chartUpdated",
+                "durationSeconds"
               ]
             }
           },
@@ -2930,6 +7018,35 @@
                     "type": "integer"
                   },
                   "description": "池内谱面ID列表"
+                },
+                "category": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "REGULAR",
+                    "CONFIGURED",
+                    "TB",
+                    "MANUAL"
+                  ],
+                  "description": "池类别，决定轮换与展示"
+                },
+                "sizeLimit": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "目标容量"
+                },
+                "roundsPerStay": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "停留轮数，为空时回退到房间的 interval"
+                },
+                "order": {
+                  "type": "integer",
+                  "description": "轮换顺序，其次按 ID"
+                },
+                "submissionOpen": {
+                  "type": "boolean",
+                  "description": "是否允许玩家向该池投稿"
                 }
               },
               "required": [
@@ -2941,7 +7058,12 @@
                 "id",
                 "favoriteId",
                 "default",
-                "chartIds"
+                "chartIds",
+                "category",
+                "sizeLimit",
+                "roundsPerStay",
+                "order",
+                "submissionOpen"
               ]
             }
           },
@@ -2959,7 +7081,12 @@
               "properties": {
                 "currentPool": {
                   "$ref": "#/definitions/500285002",
-                  "description": "当前池"
+                  "description": "兼容旧版：当前池详情；新代码应使用 currentPoolId",
+                  "deprecated": true
+                },
+                "currentPoolId": {
+                  "type": "integer",
+                  "description": "当前池ID"
                 },
                 "pools": {
                   "type": "array",
@@ -2971,7 +7098,17 @@
                 "pendingPoolId": {
                   "type": "integer",
                   "nullable": true,
-                  "description": "pending 池ID"
+                  "description": "待切换池ID；无待切换任务时为 null"
+                },
+                "pendingMode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": ["NEXT_REFRESH", "NEXT_ROUND"],
+                  "description": "待切换池的生效模式；IMMEDIATE 会立即应用，因此不保留 pending"
+                },
+                "rotationEnabled": {
+                  "type": "boolean",
+                  "description": "固化列表中是否有至少两个可用谱池"
                 },
                 "favoriteId": {
                   "type": "integer",
@@ -2982,24 +7119,50 @@
                   "type": "integer",
                   "description": "距上次刷新的已完成轮数"
                 },
+                "roundsPerStay": {
+                  "type": "integer",
+                  "description": "当前池实际停留轮数：优先使用谱池配额，否则取房间 interval"
+                },
+                "nextRefreshAfterRounds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "距离下次自动轮换还剩的轮数"
+                },
                 "refreshIntervalRounds": {
                   "type": "integer",
-                  "description": "刷新间隔轮数"
+                  "description": "兼容旧版：房间刷新间隔轮数；实际停留轮数请使用 roundsPerStay",
+                  "deprecated": true
+                },
+                "effectiveRoundsPerStay": {
+                  "type": "integer",
+                  "description": "兼容旧版：当前池实际生效的停留轮数；新代码请使用 roundsPerStay",
+                  "deprecated": true
                 }
               },
               "required": [
-                "currentPool",
+                "currentPoolId",
                 "pools",
+                "pendingPoolId",
+                "pendingMode",
+                "rotationEnabled",
+                "favoriteId",
                 "finishedRoundsSinceRefresh",
-                "refreshIntervalRounds"
+                "roundsPerStay",
+                "nextRefreshAfterRounds"
               ],
               "x-apifox-orders": [
                 "currentPool",
+                "currentPoolId",
                 "pools",
                 "pendingPoolId",
+                "pendingMode",
+                "rotationEnabled",
                 "favoriteId",
                 "finishedRoundsSinceRefresh",
-                "refreshIntervalRounds"
+                "roundsPerStay",
+                "nextRefreshAfterRounds",
+                "refreshIntervalRounds",
+                "effectiveRoundsPerStay"
               ]
             }
           },
@@ -3038,6 +7201,13 @@
                 "interval": {
                   "type": "integer",
                   "description": "谱池刷新间隔（轮数）"
+                },
+                "adminIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "房间管理员玩家ID列表"
                 }
               },
               "required": [
@@ -3046,7 +7216,8 @@
                 "selectCountdown",
                 "readyCountdown",
                 "forceFinish",
-                "interval"
+                "interval",
+                "adminIds"
               ],
               "x-apifox-orders": [
                 "minPlayer",
@@ -3054,7 +7225,190 @@
                 "selectCountdown",
                 "readyCountdown",
                 "forceFinish",
-                "interval"
+                "interval",
+                "adminIds"
+              ]
+            }
+          },
+          "visibility": "INHERITED",
+          "moduleId": 8371588
+        },
+        {
+          "name": "积分排行条目",
+          "displayName": "RankEntry",
+          "id": "#/definitions/900000006",
+          "description": "积分排行榜中的单个玩家条目。",
+          "schema": {
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "playerId": {
+                  "type": "integer",
+                  "description": "玩家ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "玩家名称"
+                },
+                "points": {
+                  "type": "integer",
+                  "description": "累计积分"
+                },
+                "rank": {
+                  "type": "integer",
+                  "description": "名次；同分并列"
+                },
+                "validRounds": {
+                  "type": "integer",
+                  "description": "有效参赛轮数"
+                },
+                "wins": {
+                  "type": "integer",
+                  "description": "获胜轮数"
+                },
+                "lastPlayedAt": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "最近一次有效参赛时间（Unix 毫秒时间戳），无记录时为 null"
+                }
+              },
+              "required": [
+                "playerId",
+                "name",
+                "points",
+                "rank",
+                "validRounds",
+                "wins",
+                "lastPlayedAt"
+              ],
+              "x-apifox-orders": [
+                "playerId",
+                "name",
+                "points",
+                "rank",
+                "validRounds",
+                "wins",
+                "lastPlayedAt"
+              ]
+            }
+          },
+          "visibility": "INHERITED",
+          "moduleId": 8371588
+        },
+        {
+          "name": "投稿人",
+          "displayName": "",
+          "id": "#/definitions/500320001",
+          "description": "",
+          "schema": {
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "integer",
+                  "description": "投稿人的 Phira 用户 ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "投稿时冗余保存的用户名，审核时无需再查 Phira"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                }
+              },
+              "x-apifox-orders": [
+                "userId",
+                "name",
+                "at"
+              ],
+              "required": [
+                "userId",
+                "name"
+              ]
+            }
+          },
+          "visibility": "INHERITED",
+          "moduleId": 8371588
+        },
+        {
+          "name": "投稿记录",
+          "displayName": "",
+          "id": "#/definitions/500320002",
+          "description": "按「池 + 谱面」聚合。同一张谱面被多人投稿时合并为一条。",
+          "schema": {
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "poolId": {
+                  "type": "integer"
+                },
+                "chartId": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "REJECTED"
+                  ],
+                  "description": "待审 / 已通过 / 已拒绝"
+                },
+                "chart": {
+                  "$ref": "#/definitions/303664780",
+                  "description": "谱面详情，来自服务端索引"
+                },
+                "submitterCount": {
+                  "type": "integer",
+                  "description": "投稿人数"
+                },
+                "submitters": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/500320001"
+                  },
+                  "description": "投稿人列表，按时间先后"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "reviewedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "reviewerId": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "拒绝理由"
+                }
+              },
+              "x-apifox-orders": [
+                "poolId",
+                "chartId",
+                "status",
+                "chart",
+                "submitterCount",
+                "submitters",
+                "createdAt",
+                "reviewedAt",
+                "reviewerId",
+                "reason"
+              ],
+              "required": [
+                "poolId",
+                "chartId",
+                "status",
+                "submitters",
+                "submitterCount"
               ]
             }
           },

@@ -1,14 +1,23 @@
 export type RoomPlayer = { id: number; name?: string; avatar?: string | null }
-export type RoomPool = {
-  currentPool: Pool
+export type RoomPoolStatus = {
+  currentPoolId: number
   pools: Pool[]
-  pendingPoolId?: number | null
-  favoriteId?: number | null
+  pendingPoolId: number | null
+  pendingMode?: RoomPoolSwitchMode | null
+  rotationEnabled?: boolean
+  favoriteId: number | null
   finishedRoundsSinceRefresh: number
-  refreshIntervalRounds: number
-  /** Rounds the current pool actually stays for: its own quota, else the room interval. */
+  /** 当前池实际停留轮数：优先使用谱池配额，否则跟随房间间隔。 */
+  roundsPerStay: number
+  /** 距离下次自动轮换还剩的轮数。 */
+  nextRefreshAfterRounds: number
+  /** 兼容旧版房间详情响应；新代码使用 currentPoolId。 */
+  currentPool?: Pool
+  refreshIntervalRounds?: number
   effectiveRoundsPerStay?: number
 }
+export type RoomPool = RoomPoolStatus
+export type RoomPoolSwitchMode = "NEXT_REFRESH" | "NEXT_ROUND" | "IMMEDIATE"
 /** 一轮结算中单个玩家的成绩 */
 export type RoundPlayerResult = {
   playerId: number
@@ -30,6 +39,7 @@ export type RoundRecord = {
   chartName: string
   startedAt: number
   finishedAt: number
+  aborted: boolean
   results: RoundPlayerResult[]
 }
 /** 玩家视角下的一轮记录 */
@@ -41,7 +51,15 @@ export type PlayerRound = {
   finishedAt: number
   result: RoundPlayerResult
 }
-export type RankEntry = { playerId: number; name: string; points: number; rank: number }
+export type RankEntry = {
+  playerId: number
+  name: string
+  points: number
+  rank: number
+  validRounds: number
+  wins: number
+  lastPlayedAt: number | null
+}
 
 /** 可导入导出的数据类型，对应服务端 data/ 下的文件 */
 export const DATA_KINDS = [
@@ -259,11 +277,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   login: (email: string, password: string) => request<{ ok: boolean; token: string; isAdmin: boolean; userId: number }>("/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   rooms: () => request<{ ok: boolean; rooms: Room[] }>("/room/list"),
-  room: (id: string) => request<{ ok: boolean; info: Room }>(`/room/${encodeURIComponent(id)}/`),
-  switchRoomPool: (id: string, poolId: number) => request<{ ok: boolean }>(`/room/${encodeURIComponent(id)}/pool/switch`, { method: "PUT", body: JSON.stringify({ poolId }) }),
+  room: (id: string) => request<{ ok: boolean; info: Room }>(`/room/${encodeURIComponent(id)}/`, { cache: "no-store" }),
+  switchRoomPool: (id: string, poolId: number, mode: RoomPoolSwitchMode = "NEXT_REFRESH") =>
+    request<{ ok: boolean; pool: RoomPoolStatus }>(`/room/${encodeURIComponent(id)}/pool/switch`, {
+      method: "PUT",
+      body: JSON.stringify({ poolId, mode }),
+    }),
   setRoomFavorite: (id: string, favoriteId: number | null) => request<{ ok: boolean }>(`/room/${encodeURIComponent(id)}/pool/favorite`, { method: "PUT", body: JSON.stringify({ favoriteId }) }),
   pools: () => request<{ ok: boolean; pools: Pool[] }>("/pool/list"),
-  endRoom: (id: string) => request<{ ok: boolean }>(`/room/${id}/end`, { method: "POST" }),
+  endRoom: (id: string) => request<{ ok: boolean }>(`/room/${encodeURIComponent(id)}/end`, { method: "POST" }),
+  closeRoom: (id: string, reason?: string) =>
+    request<{ ok: boolean; roomId: string; kickedPlayers: number; kickedMonitors: number; alreadyClosed?: boolean }>(
+      `/room/${encodeURIComponent(id)}/close`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
   /** 以系统消息形式推送到单个房间（客户端按 senderId=-1 渲染） */
   sayToRoom: (id: string, message: string) => request<{ ok: boolean; delivered: number }>(`/room/${encodeURIComponent(id)}/say`, { method: "POST", body: JSON.stringify({ message }) }),
   /** 全服广播 */
@@ -280,8 +307,11 @@ export const api = {
   },
   /** 某位玩家的历史轮次 */
   playerRecords: (playerId: number, limit = 50) => request<{ ok: boolean; result: { playerId: number; rounds: PlayerRound[] } }>(`/record/player/${playerId}?limit=${limit}`),
-  /** 累计积分排行榜 */
-  pointRanking: (limit = 50) => request<{ ok: boolean; ranking: RankEntry[] }>(`/point/ranking?limit=${limit}`),
+  /** 累计积分排行榜，支持分页；同分名次由服务端直接给出。 */
+  pointRanking: (limit = 50, offset = 0) => {
+    const search = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    return request<{ ok: boolean; ranking: RankEntry[]; total: number; self?: RankEntry | null; updatedAt: number }>(`/point/ranking?${search}`)
+  },
   /** 数据导出：admins | pools | points | records | submissions */
   exportData: (kind: DataKind) => request<unknown>(`/data/${kind}/export`),
   /** 数据导入。merge=true 时按主键合并，否则整体覆盖。 */

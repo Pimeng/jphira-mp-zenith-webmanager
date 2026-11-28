@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { Activity, ChevronsUpDown, CircleHelp, Database, DoorOpen, ExternalLink, Loader2, LogOut, Menu, Megaphone, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Send, ShieldCheck, Square, Trash2, Trophy, UserCog, Users, X, Zap } from "lucide-react"
+import { Activity, ChevronsUpDown, CircleHelp, Database, DoorOpen, ExternalLink, Loader2, LogOut, Menu, Megaphone, PanelLeftClose, PanelLeftOpen, Plus, PowerOff, RefreshCw, Send, ShieldCheck, Square, Trash2, Trophy, UserCog, Users, X, Zap } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip"
@@ -40,7 +40,7 @@ const nav = [
   { label: "谱池管理", icon: Database, adminOnly: true },
   { label: "管理员", icon: UserCog, adminOnly: true },
 ]
-type ConfirmTarget = { type: "room" | "pool"; id: string } | null
+type ConfirmTarget = { type: "room-close" | "room" | "pool"; id: string } | null
 type Session = { token: string; isAdmin: boolean; email: string; userId?: number }
 
 export default function Dashboard() {
@@ -116,11 +116,15 @@ export default function Dashboard() {
     try { await work(); toast.success(success); await load() }
     catch (reason) { toast.error("操作失败", { description: reason instanceof Error ? reason.message : "请稍后重试" }) }
   }
-  async function confirmDelete() {
+  async function confirmAction() {
     if (!confirmTarget) return
     const target = confirmTarget
     setConfirmTarget(null)
-    await action(() => target.type === "room" ? api.deleteRoom(target.id) : api.deletePool(Number(target.id)), target.type === "room" ? "房间已删除" : "谱池已删除")
+    if (target.type === "room-close") {
+      await action(() => api.closeRoom(target.id, "管理员从房间列表强制关闭房间"), "房间已强制关闭")
+    } else {
+      await action(() => target.type === "room" ? api.deleteRoom(target.id) : api.deletePool(Number(target.id)), target.type === "room" ? "房间已删除" : "谱池已删除")
+    }
   }
   function createRoom(event: React.FormEvent) {
     event.preventDefault()
@@ -257,16 +261,20 @@ export default function Dashboard() {
         </div>
       </main>
 
-      {/* 删除确认 */}
+      {/* 关闭或删除确认 */}
       <AlertDialog open={confirmTarget !== null} onOpenChange={(open) => { if (!open) setConfirmTarget(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除{confirmTarget?.type === "room" ? "房间" : "谱池"}？</AlertDialogTitle>
-            <AlertDialogDescription>此操作无法撤销。删除后相关数据将从当前{isMockApi ? "Mock 服务" : "后端服务"}中移除。</AlertDialogDescription>
+            <AlertDialogTitle>{confirmTarget?.type === "room-close" ? "确认强制关闭房间？" : `确认删除${confirmTarget?.type === "room" ? "房间" : "谱池"}？`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmTarget?.type === "room-close"
+                ? `将立即踢出房间 ${confirmTarget.id} 内的全部玩家和监督者，并关闭房间。此操作不同于结束当前轮。`
+                : `此操作无法撤销。删除后相关数据将从当前${isMockApi ? "Mock 服务" : "后端服务"}中移除。`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void confirmDelete()}>确认删除</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void confirmAction()}>{confirmTarget?.type === "room-close" ? "确认关闭房间" : "确认删除"}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -545,7 +553,7 @@ function OverviewSummary({ rooms, pools, setActive }: { rooms: Room[]; pools: Po
               <a href={`/room/${encodeURIComponent(room.roomId)}`} key={room.roomId} className="flex items-center justify-between rounded-md border px-3 py-2.5 transition-colors hover:bg-muted/50">
                 <div>
                   <p className="text-sm font-medium">{room.roomId}</p>
-                  <p className="text-xs text-muted-foreground">谱池 {room.pool.currentPool.id} · {room.players.length} 位玩家</p>
+                  <p className="text-xs text-muted-foreground">谱池 {room.pool.currentPoolId ?? room.pool.currentPool?.id ?? 0} · {room.players.length} 位玩家</p>
                 </div>
                 <StateBadge state={room.state} />
               </a>
@@ -594,7 +602,7 @@ function RoomCard({ canWrite, rooms, query, setQuery, action, setConfirmTarget, 
   return (
     <TooltipProvider>
       <div className="flex flex-col gap-6">
-        <PageHeader title="房间管理" description={canWrite ? "创建、结束、删除房间并调整运行配置。" : "当前账号为只读权限，仅可查看房间状态。"}>
+        <PageHeader title="房间管理" description={canWrite ? "创建、关闭、删除房间，结束当前轮并调整运行配置。" : "当前账号为只读权限，仅可查看房间状态。"}>
           <div className="flex items-center gap-2">
             <Input placeholder="搜索房间 ID..." value={query} onChange={(event) => setQuery(event.target.value)} className="w-56" />
             {canWrite && <SayDialog />}
@@ -628,7 +636,7 @@ function RoomCard({ canWrite, rooms, query, setQuery, action, setConfirmTarget, 
                         <span className="text-muted-foreground/60">/ {room.config.maxPlayer}</span>
                       </div>
                     </TableCell>
-                    <TableCell><a href={`/pool/${room.pool.currentPool.id}`} className="font-mono text-xs hover:underline">pool-{room.pool.currentPool.id}</a></TableCell>
+                    <TableCell><a href={`/pool/${room.pool.currentPoolId ?? room.pool.currentPool?.id ?? 0}`} className="font-mono text-xs hover:underline">谱池 {room.pool.currentPoolId ?? room.pool.currentPool?.id ?? 0}</a></TableCell>
                     {canWrite && (
                       <TableCell>
                         <div className="flex justify-end gap-1">
@@ -645,9 +653,15 @@ function RoomCard({ canWrite, rooms, query, setQuery, action, setConfirmTarget, 
                           </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onClick={() => void action(() => api.endRoom(room.roomId), "房间已结束")} disabled={room.state !== "Playing"}><Square className="size-4" /></Button>
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onClick={() => void action(() => api.endRoom(room.roomId), "当前轮已结束")} disabled={room.state !== "Playing"}><Square className="size-4" /></Button>
                             </TooltipTrigger>
-                            <TooltipContent>结束对局</TooltipContent>
+                            <TooltipContent>强制结束当前轮</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={`强制关闭房间 ${room.roomId}`} onClick={() => setConfirmTarget({ type: "room-close", id: room.roomId })}><PowerOff className="size-4" /></Button>
+                            </TooltipTrigger>
+                            <TooltipContent>强制关闭房间</TooltipContent>
                           </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -802,8 +816,24 @@ function PoolCard({ canWrite, pools, action, setConfirmTarget, setCreateTarget, 
 }
 
 function ApiDocs() {
-  const roomRules = ["创建后，房间固化的谱池列表不可修改；需要变更时重新创建房间。", "没有解散房间接口；房间无人时由服务端自动销毁。", "房间状态快照包含 state、players[]、config 和 pool 状态。", "房间 ID 必须匹配 ^[A-Za-z0-9_-]{1,20}$，当前房间类型仅支持 local。", "当前池会按 interval 在固化池列表内循环；切换目标必须属于该列表。"]
-  const endpoints = [{ method: "GET", path: "/api/v1/room/list", desc: "查询房间列表" }, { method: "POST", path: "/api/v1/room/{id}/create", desc: "创建房间并固化谱池" }, { method: "PUT", path: "/api/v1/room/{id}/update", desc: "更新房间配置" }, { method: "POST", path: "/api/v1/room/{id}/end", desc: "强制结束当前对局" }, { method: "GET", path: "/api/v1/pool/list", desc: "查询全局谱池" }, { method: "POST", path: "/api/v1/pool", desc: "新增全局谱池" }]
+  const roomRules = [
+    "创建后，房间固化的谱池列表不可修改；需要变更时重新创建房间。",
+    "强制结束当前轮只会结束本轮；强制关闭房间会踢出全部玩家和监督者并关闭房间。",
+    "房间状态快照包含 state、players[]、config 和 pool 状态。",
+    "房间 ID 必须匹配 ^[A-Za-z0-9_-]{1,20}$，当前房间类型仅支持 local。",
+    "谱池可安排为下次轮换、下一轮结束或立即切换；非立即模式会先写入 pendingPoolId。",
+  ]
+  const endpoints = [
+    { method: "GET", path: "/api/v1/room/list", desc: "查询房间列表" },
+    { method: "POST", path: "/api/v1/room/{id}/create", desc: "创建房间并固化谱池" },
+    { method: "PUT", path: "/api/v1/room/{id}/update", desc: "更新房间配置" },
+    { method: "POST", path: "/api/v1/room/{id}/end", desc: "强制结束当前轮" },
+    { method: "POST", path: "/api/v1/room/{id}/close", desc: "强制关闭房间并踢出成员" },
+    { method: "PUT", path: "/api/v1/room/{id}/pool/switch", desc: "按指定模式安排谱池切换" },
+    { method: "GET", path: "/api/v1/point/ranking", desc: "分页查询积分榜" },
+    { method: "GET", path: "/api/v1/pool/list", desc: "查询全局谱池" },
+    { method: "POST", path: "/api/v1/pool", desc: "新增全局谱池" },
+  ]
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="API 文档" description="管理后台使用的接口与权限说明" />
@@ -840,7 +870,7 @@ function ApiDocs() {
               <StatusCode code="403" label="无管理员权限" />
               <StatusCode code="200" label="请求成功" />
             </div>
-            <p className="text-sm leading-6 text-muted-foreground">创建、删除、配置、强制结束和谱池管理等写操作仅管理员可用。</p>
+            <p className="text-sm leading-6 text-muted-foreground">创建、删除、关闭、配置、强制结束和谱池管理等写操作仅管理员可用。</p>
           </CardContent>
         </Card>
       </div>

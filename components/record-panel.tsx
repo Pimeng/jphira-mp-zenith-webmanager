@@ -256,57 +256,100 @@ function PlayerHistory() {
   )
 }
 
-/** Cumulative score board across every archived round. */
+/** 累计积分榜，直接使用服务端给出的名次以保留同分并列。 */
 function PointRanking() {
   const [ranking, setRanking] = useState<RankEntry[]>([])
+  const [total, setTotal] = useState(0)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+  const [self, setSelf] = useState<RankEntry | null>(null)
+  const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const result = await api.pointRanking(100)
-        setRanking(result.ranking)
-      } catch (reason) {
-        toast.error("无法加载积分榜", { description: reason instanceof Error ? reason.message : undefined })
-      } finally {
-        setLoading(false)
-      }
-    })()
+  const loadRanking = useCallback(async (nextOffset: number) => {
+    setLoading(true)
+    try {
+      const result = await api.pointRanking(PAGE_SIZE, nextOffset)
+      setRanking(result.ranking)
+      setTotal(result.total)
+      setUpdatedAt(result.updatedAt)
+      setSelf(result.self ?? null)
+    } catch (reason) {
+      toast.error("无法加载积分榜", { description: reason instanceof Error ? reason.message : undefined })
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
+  useEffect(() => {
+    void loadRanking(offset)
+  }, [offset, loadRanking])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1
+
   return (
-    <Card>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-20">排名</TableHead>
-              <TableHead>玩家</TableHead>
-              <TableHead>累计积分</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading && (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">累计积分榜</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            共 {total} 位玩家{updatedAt !== null ? ` · 更新于 ${formatTime(updatedAt)}` : ""}
+          </p>
+          {self && <p className="mt-1 text-xs text-muted-foreground">我的名次：第 {self.rank} 名 · {self.points} 积分</p>}
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void loadRanking(offset)} disabled={loading}>
+          <RefreshCw className={loading ? "size-3.5 animate-spin" : "size-3.5"} />刷新
+        </Button>
+      </div>
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" /></TableCell>
+                <TableHead className="w-20">排名</TableHead>
+                <TableHead>玩家</TableHead>
+                <TableHead className="whitespace-nowrap">累计积分</TableHead>
+                <TableHead className="whitespace-nowrap">有效轮数</TableHead>
+                <TableHead className="whitespace-nowrap">冠军数</TableHead>
+                <TableHead className="whitespace-nowrap">最近参赛</TableHead>
               </TableRow>
-            )}
-            {!loading && ranking.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center text-sm text-muted-foreground">还没有积分记录</TableCell>
-              </TableRow>
-            )}
-            {ranking.map((entry) => (
-              <TableRow key={entry.playerId}>
-                <TableCell><RankBadge rank={entry.rank} /></TableCell>
-                <TableCell className="font-medium">{entry.name || `#${entry.playerId}`}</TableCell>
-                <TableCell>{entry.points}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {loading && (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center"><Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" /></TableCell>
+                </TableRow>
+              )}
+              {!loading && ranking.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center text-sm text-muted-foreground">还没有积分记录</TableCell>
+                </TableRow>
+              )}
+              {!loading && ranking.map((entry) => (
+                <TableRow key={entry.playerId} data-state={entry.playerId === self?.playerId ? "selected" : undefined} className={entry.playerId === self?.playerId ? "bg-muted/60" : undefined}>
+                  <TableCell><RankBadge rank={entry.rank} /></TableCell>
+                  <TableCell className="font-medium">
+                    {entry.name || `玩家 ${entry.playerId}`}
+                    {entry.playerId === self?.playerId && <Badge variant="outline" className="ml-2">我</Badge>}
+                  </TableCell>
+                  <TableCell>{entry.points}</TableCell>
+                  <TableCell>{entry.validRounds}</TableCell>
+                  <TableCell>{entry.wins}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{entry.lastPlayedAt === null ? "暂无" : formatTime(entry.lastPlayedAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+            <span className="text-sm text-muted-foreground">第 {currentPage} / {totalPages} 页 · 共 {total} 位玩家</span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}>上一页</Button>
+              <Button variant="outline" size="sm" disabled={loading || offset + PAGE_SIZE >= total} onClick={() => setOffset((current) => current + PAGE_SIZE)}>下一页</Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

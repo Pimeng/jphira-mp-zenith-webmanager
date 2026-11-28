@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   async rewrites() {
-    return process.env.MOCK_API === "true" ? [{ source: "/api/v1/:path*", destination: "http://127.0.0.1:3001/api/v1/:path*" }] : []
+    return process.env.MOCK_API === "true" ? [{ source: "/api/v1/:path*", destination: `http://127.0.0.1:${process.env.MOCK_API_PORT || "3000"}/api/v1/:path*` }] : []
   },
 }
 
